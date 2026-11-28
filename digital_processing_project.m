@@ -12,9 +12,12 @@ fig = uifigure('Name', 'Digital Processing Project', ...
 
 lblPanel = uipanel(fig, 'Position', [0 200 120 400], 'BackgroundColor', 'black');
 sliderPanel = uipanel(fig, 'Position', [120 200 750 400], 'BackgroundColor', 'black');
+buttonPanel = uipanel(fig, 'Position', [0 0 240 200], 'BackgroundColor', 'black');
+plotPanel = uipanel(fig, 'Position', [240 0 630 200], 'BackgroundColor', 'black');
 
 lblgrid = uigridlayout(lblPanel, [5 1]);
 slidergrid = uigridlayout(sliderPanel, [4 1]);
+buttongrid = uigridlayout(buttonPanel, [3 1]);
 
 frequencyLbl = uilabel(lblgrid, ...
     'Text', sprintf('Frequency:\n %.1f', freq), ...
@@ -102,15 +105,26 @@ wavetypeDropdown = uidropdown(slidergrid, ...
     'Value', 'Sine', ...
     'FontSize', 14);
 
-playSoundButton = uibutton(fig, 'push', ...
+playSoundButton = uibutton(buttongrid, 'push', ...
     'Text', 'Play Sound', ...
     'Position', [150 120 100 40], ...
     'FontSize', 14);
 
-downloadSoundButton = uibutton(fig, 'push', ...
+downloadSoundButton = uibutton(buttongrid, 'push', ...
     'Text', 'Download Sound', ...
     'Position', [280 120 150 40], ...
     'FontSize', 14);
+
+viewPlotsButton = uibutton(buttongrid, 'push', ...
+    'Text', 'Make Plot', ...
+    'Position', [390 120 150 40], ...
+    'FontSize', 14);
+
+plotGrid = uigridlayout(plotPanel, [1 2]);
+plotGrid.ColumnWidth = {'1x', '1x'};
+
+timeAx = uiaxes(plotGrid);
+fftAx = uiaxes(plotGrid);
 
 % Link slider movement to a callback function
 frequencySlider.ValueChangingFcn = @(src, event) updateFreq(src, event, frequencyLbl);
@@ -147,6 +161,18 @@ downloadSoundButton.ButtonPushedFcn = @(src, event) downloadSound( ...
     bitsSlider.Value, ...
     samplingFrequencySlider.Value, ...
     wavetypeDropdown.Value);
+
+viewPlotsButton.ButtonPushedFcn = @(src, event) makePlot( ...
+    (10 ^ frequencySlider.Value), ...
+    lengthSlider.Value, ...
+    ampSlider.Value, ...
+    cutoffSlider.Value, ...
+    orderSlider.Value, ...
+    bitsSlider.Value, ...
+    samplingFrequencySlider.Value, ...
+    wavetypeDropdown.Value, ...
+    timeAx, ...
+    fftAx);
 end
 
 function updateFreq(~, event, label)
@@ -199,6 +225,29 @@ finalSound = makeSound(freq, len, amp, cutoff, order, bits, fs, waveType);
 audiowrite('sound.wav', finalSound, fs, 'BitsPerSample', bits);
 end
 
+function makePlot(freq, len, amp, cutoff, order, bits, fs, waveType, timeAx, fftAx)
+
+finalSound = makeSound(freq, len, amp, cutoff, order, bits, fs, waveType);
+
+finalSoundFFT = fft(finalSound);
+
+N = length(finalSoundFFT);
+
+finalSoundHalf = finalSoundFFT(1:floor(N/2)+1);
+
+N = length(finalSoundHalf);
+
+fadeIn = min(round(0.025 * fs), floor(length(finalSound)/2));
+N1 = 3 * round((1/freq) * fs) + fadeIn;
+
+cla(timeAx);
+plot(timeAx, (fadeIn:N1), finalSound(fadeIn:N1), 'g-', 'LineWidth', 1.5);
+
+cla(fftAx);
+plot(fftAx, fs/N*(0:N-1), abs(finalSoundHalf), 'g-', 'LineWidth', 1.5);
+
+end
+
 function resultSound = makeSound(freq, len, amp, cutoff, order, bits, fs, waveType)
 t = 0:1/fs:len; 
 
@@ -222,7 +271,7 @@ order = floor(order * fs / cutoff);
 hw_hann = fir1(order, cutoff/(fs/2), "low", hann(order+1));
 
 
-tone = conv(tone, hw_hann);
+tone = conv(tone, hw_hann, 'same');
 
 n = min(round(0.025 * fs), floor(length(tone)/2)); % Fade length (100 samples, safe for short tones)
 fade_in  = linspace(0, 1, n);
