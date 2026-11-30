@@ -248,7 +248,11 @@ function downloadSound(freq, len, amp, cutoff, order, bits, fs, waveType, convul
 
 finalSound = makeSound(freq, len, amp, cutoff, order, bits, fs, waveType, convul);
 
-audiowrite('sound.wav', finalSound, fs, 'BitsPerSample', bits);
+finalSound = round(finalSound * (2^(16-1))) / (2^(16-1));
+
+% say that it is 16 bits because it cannot actually download a sound that
+% isn't 8 or 16 bits
+audiowrite('sound.wav', finalSound, fs, 'BitsPerSample', 16);
 end
 
 function makePlot(freq, len, amp, cutoff, order, bits, fs, waveType, convul, timeAx, fftAx)
@@ -296,8 +300,6 @@ tone = conv(tone, hw_hann, 'same');
 
 if(convul == 2)
     [imp, impFs] = audioread('impulse.wav');
-
-    imp = imp(:, 1);
 
     if(impFs ~= fs)
         imp = resample(imp(2), fs, impulseFs);
